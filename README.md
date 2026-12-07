@@ -249,3 +249,9 @@ The helper creates these files on the gateway; you don't need to create them by 
 | `/etc/systemd/system/unifi-iptv-igmpv2.service` | Tells systemd how to run the installed sender once. |
 | `/etc/systemd/system/unifi-iptv-igmpv2.timer` | Schedules the service at the configured interval and is enabled at boot by the installer. The pilot uses a temporary timer instead. |
 | `/usr/local/bin/unifi-iptv-igmpv2` | The launcher that lets you run the installed copy of `manage.py` from any directory. |
+
+## Disclaimer
+
+I built this workaround for my own setup with AI assistance and tested its core functionality there before release. It is provided **as is**, without warranty of any kind. To the extent permitted by applicable law, I am not liable for consequences arising from its use, redistribution or modification.
+
+The source code is publicly available for inspection and audit. AI tools can assist with a review, but they cannot guarantee security, correct operation or compatibility with your setup. You are responsible for reviewing the code before running it and validating it on your own setup with the temporary pilot before installing it.
