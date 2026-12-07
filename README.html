@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#18181b" media="(prefers-color-scheme: dark)">
+<title>UniFi IPTV: temporary LAN-side IGMPv2 workaround</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #fff;
+    --ink: #18181b;
+    --muted: #52525b;
+    --border: #d4d4d8;
+    --section-rule: #a1a1aa;
+    --control-border: #71717a;
+    --surface: #f4f4f5;
+    --gutter: clamp(1rem, 4vw, 2rem);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #18181b;
+    --ink: #fafafa;
+    --muted: #c4c4ca;
+    --border: #414147;
+    --section-rule: #65656f;
+    --control-border: #909098;
+    --surface: #252529;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      color-scheme: dark;
+      --page: #18181b;
+      --ink: #fafafa;
+      --muted: #c4c4ca;
+      --border: #414147;
+      --section-rule: #65656f;
+      --control-border: #909098;
+      --surface: #252529;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.65 system-ui, sans-serif; }
+  a, button { touch-action: manipulation; }
+  a { color: inherit; text-underline-offset: .18em; }
+  a:hover { text-decoration-thickness: .12em; }
+  :focus-visible { outline: .15rem solid var(--control-border); outline-offset: .18rem; }
+  h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+  h1 { margin: 0 0 .85rem; font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -.035em; }
+  h2 { margin: 0 0 .85rem; font-size: clamp(1.25rem, 3vw, 1.6rem); scroll-margin-top: 1rem; }
+  h3 { font-size: 1.08rem; }
+  :is(h2, .notice):target { border-inline-start: .2rem solid var(--control-border); padding-inline-start: .7rem; }
+  .container { width: min(100%, 72rem); margin-inline: auto; padding-inline: var(--gutter); }
+  .skip-link { position: absolute; z-index: 1; top: .5rem; left: .5rem; padding: .65rem 1rem; background: var(--page); }
+  .skip-link:not(:focus) { clip-path: inset(50%); }
+  .masthead { border-bottom: 1px solid var(--border); background: var(--page); }
+  .masthead .container { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; padding-block: .75rem; }
+  .masthead strong { font-size: .95rem; }
+  .masthead a { color: var(--muted); padding-block: .2rem; }
+  .masthead-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; font-size: .85rem; }
+  .theme-control {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--control-border);
+    border-radius: .2rem;
+  }
+  .theme-control[hidden] { display: none; }
+  .theme-control:hover { background: var(--surface); }
+  .theme-control:focus-within { outline: .15rem solid var(--control-border); outline-offset: .18rem; }
+  .theme-control select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .theme-status { margin: 0; color: var(--muted); font-size: .85rem; }
+  .theme-status:empty { display: none; }
+  .current-section { flex-basis: 100%; min-width: 0; margin: 0; overflow: hidden; color: var(--muted); font-size: .85rem; text-overflow: ellipsis; white-space: nowrap; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.6rem; padding-block: var(--gutter); align-items: start; }
+  nav { padding-block-end: .85rem; border-block-end: 1px solid var(--border); }
+  .toc-title { margin: 0 0 .25rem; color: var(--muted); font-size: .85rem; font-weight: 700; }
+  nav ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .15rem; margin: 0; padding: 0; list-style: none; }
+  nav a { display: block; padding: .3rem .45rem; font-size: .9rem; text-decoration: none; }
+  nav a:hover, nav a:focus-visible { background: var(--surface); text-decoration: underline; }
+  nav a[aria-current="location"] { background: var(--surface); box-shadow: inset .18rem 0 var(--control-border); }
+  main { min-width: 0; max-width: 52rem; overflow-wrap: anywhere; }
+  .intro { margin-block-end: 1.5rem; }
+  .intro p { margin: 0; color: var(--muted); }
+  section + section { margin-block-start: clamp(2rem, 5vw, 3rem); padding-block-start: clamp(1.25rem, 3vw, 2rem); border-block-start: 2px solid var(--section-rule); }
+  section > :last-child { margin-bottom: 0; }
+  .notice { margin-block-start: 0; padding: .85rem 1rem; border: 0; border-inline-start: .2rem solid var(--control-border); background: var(--surface); scroll-margin-top: 1rem; }
+  .notice:target { padding-inline-start: 1rem; }
+  .notice h2 { font-size: 1.15rem; }
+  main ol { padding-inline-start: 1.4rem; }
+  main li + li { margin-top: .55rem; }
+  code { background: var(--surface); padding: .08em .22em; font: .9em ui-monospace, Consolas, monospace; }
+  pre, .command { margin-block: .9rem; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; }
+  pre { padding: .7rem .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre code { background: none; padding: 0; }
+  pre:has(> .language-output) { background: var(--page); border-inline-start: .2rem solid var(--border); color: var(--muted); }
+  .command pre { margin: 0; border: 0; }
+  .command-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .35rem .6rem; padding: .25rem .45rem; border-bottom: 1px solid var(--border); }
+  .copy-status { font-size: .85rem; }
+  .copy-button { min-height: 2.25rem; padding: .2rem .5rem; border: 1px solid var(--control-border); border-radius: .2rem; background: var(--page); color: var(--ink); font: inherit; font-size: .85rem; cursor: pointer; }
+  .copy-button:hover { background: var(--ink); color: var(--page); }
+  table { width: 100%; border-collapse: collapse; text-align: left; }
+  th, td { padding: .5rem .6rem; border-block-end: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--surface); }
+  td:first-child { width: 35%; }
+  .back-to-top {
+    position: fixed;
+    z-index: 2;
+    inset-inline-end: max(1rem, env(safe-area-inset-right));
+    inset-block-end: max(1rem, env(safe-area-inset-bottom));
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--control-border);
+    border-radius: 50%;
+    background: var(--page);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .back-to-top:hover { background: var(--ink); color: var(--page); }
+  .back-to-top[hidden] { display: none; }
+  @media (width < 52rem) {
+    html { scroll-padding-top: var(--masthead-offset, 5rem); }
+    .masthead { position: sticky; top: 0; z-index: 1; }
+    .masthead .container { gap: .15rem .65rem; padding-block: .55rem; }
+    .masthead a { font-size: .85rem; }
+    .skip-link { z-index: 2; }
+  }
+  @media (min-width: 52rem) {
+    .layout { grid-template-columns: 12rem minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3rem); }
+    nav { padding: 0 .75rem 0 0; border: 0; border-inline-end: 1px solid var(--border); }
+    nav ul { grid-template-columns: 1fr; }
+    .current-section { display: none; }
+  }
+  @media (min-width: 52rem) and (min-height: 34rem) {
+    nav { position: sticky; top: 1rem; }
+  }
+  @media print {
+    :root, :root[data-theme], :root:not([data-theme]) { color-scheme: light; --page: #fff; --surface: #fff; --ink: #000; --muted: #000; --border: #b0b0b0; }
+    .layout, section, section + section { display: block; padding: 0; border: 0; }
+    main { max-width: none; }
+    .container { padding-inline: 0; }
+    .masthead, nav, .skip-link, .command-tools, .back-to-top { display: none; }
+    pre, tr { break-inside: avoid; }
+    h2 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#guide">Skip to Guide</a>
+<header class="masthead" tabindex="-1">
+<div class="container">
+<strong>UniFi IGMPv2 injector workaround for Multicast IPTV</strong>
+<div class="masthead-actions">
+<a href="README.md">Markdown Version</a>
+<label class="theme-control" title="Color theme" hidden>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="8"/>
+<path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none"/>
+</svg>
+<select id="guide-theme" aria-label="Color theme">
+<option value="system">System</option>
+<option value="light">Light</option>
+<option value="dark">Dark</option>
+</select>
+</label>
+</div>
+<p class="current-section" hidden>Reading: <span></span></p>
+<p class="theme-status" role="status"></p>
+</div>
+</header>
+<div class="layout container">
+<nav aria-labelledby="toc-title">
+<p class="toc-title" id="toc-title">On This Page</p>
+<ul>
+<li><a href="#before-you-start">Before You Start</a></li>
+<li><a href="#copy-and-verify-the-gateway-files">1. Copy and Verify the Gateway Files</a></li>
+<li><a href="#configure">2. Configure</a></li>
+<li><a href="#pilot-it-without-installing">3. Pilot It Without Installing</a></li>
+<li><a href="#install-for-startup-after-reboot">4. Install for Startup After Reboot</a></li>
+<li><a href="#uninstall">5. Uninstall</a></li>
+<li><a href="#project-files">Project Files</a></li>
+</ul>
+</nav>
+<main id="guide" tabindex="-1">
+<div class="intro">
+<h1 id="unifi-iptv-temporary-lan-side-igmpv2-workaround">UniFi IPTV: temporary LAN-side IGMPv2 workaround</h1>
+<p>On affected UniFi gateways, live multicast IPTV can start normally and then freeze after a few minutes when the gateway stops forwarding a channel whose membership was not renewed, typically after around 260 seconds. This workaround sends an IGMPv2 General Query every 125 seconds by default, prompting compatible TV boxes to renew their memberships. It is not tied to a specific IPTV provider. It only sends on the selected <strong>dedicated IPTV LAN</strong>, not on the WAN. It does not fix firmware or help when the multicast stream never reaches the gateway.</p>
+</div>
+<section class="notice" id="before-you-start">
+<h2 id="use-a-dedicated-iptv-vlan">Use a Dedicated IPTV VLAN</h2>
+<p>Use one timer for all boxes on a dedicated IPTV VLAN. Do not use it on a shared LAN: IGMPv2 queries can put other multicast receivers on that LAN into compatibility mode. The timer also sends while boxes are idle.</p>
+<p><strong>Just testing?</strong> Follow steps 1–3, then stop the pilot. Installation in step 4 is optional. Leave your existing UniFi network and IGMP proxy settings unchanged during the test.</p>
+</section>
+<section>
+<h2 id="copy-and-verify-the-gateway-files">1. Copy and Verify the Gateway Files</h2>
+<p>You need a compatible UniFi OS gateway with Python 3.7 or later, Linux <code>ip</code>, systemd and <code>sha256sum</code>. Enable <a href="https://help.ui.com/hc/en-us/articles/204909374-Connecting-to-UniFi-with-Debug-Tools-SSH">UniFi console SSH</a> if needed. Use it only from your LAN; do not expose SSH on the WAN.</p>
+<p>The output examples below are excerpts. The bridge (<code>br123</code>), IPv4 address (<code>192.0.2.1</code>), timestamps, versions and upload path are examples; use the values your gateway reports.</p>
+<ol>
+<li><p><strong>On your computer</strong>, open a terminal and connect with <code>ssh root@GATEWAY_IP</code>. Replace <code>GATEWAY_IP</code> with the address you use to reach the gateway over SSH.</p>
+</li>
+<li><p><strong>In the gateway SSH window</strong>, create a temporary upload folder. Leave <code>XXXXXX</code> as written; <code>mktemp</code> replaces it with a unique suffix. Copy the full path it prints, for example <code>/tmp/unifi-iptv-igmpv2-pilot.a8K2mQ</code>.</p>
+<pre><code class="language-sh">mktemp -d /tmp/unifi-iptv-igmpv2-pilot.XXXXXX
+</code></pre>
+</li>
+<li><p><strong>In a second terminal on your computer</strong> (PowerShell on Windows), open the downloaded <code>igmpv2-workaround</code> folder. Replace <code>GATEWAY_IP</code> with the SSH address and <code>PILOT_DIR</code> with the full <code>/tmp/...</code> path from the gateway:</p>
+<pre><code class="language-text">scp manage.py udr7_vdf_igmpv2_workaround.py verify_igmpv2_package.py SHA256SUMS root@GATEWAY_IP:PILOT_DIR/
+</code></pre>
+</li>
+<li><p><strong>Back in the gateway SSH window</strong>, replace <code>PILOT_DIR</code> with that same full path and verify the upload before running any Python script:</p>
+<pre><code class="language-sh">cd PILOT_DIR &amp;&amp; sha256sum --check --strict SHA256SUMS
+</code></pre>
+<p>Expected output:</p>
+<pre><code class="language-output">manage.py: OK
+udr7_vdf_igmpv2_workaround.py: OK
+verify_igmpv2_package.py: OK
+</code></pre>
+</li>
+</ol>
+<p>Continue only if the command succeeds and reports <code>OK</code> for all three scripts. If a file is missing or a hash differs, stop and obtain a fresh copy from the trusted release. The helper, pilot and installed timer also abort on a mismatch. Do not edit scripts or regenerate <code>SHA256SUMS</code> to get past a failure. These checks detect changes against the supplied manifest; they do not authenticate a download if the scripts and manifest were both replaced. The JSON settings are intentionally excluded so you can change them.</p>
+</section>
+<section>
+<h2 id="configure">2. Configure</h2>
+<p>In <strong>UniFi Network → Settings → Networks</strong>, find the <strong>gateway IPv4 address of the dedicated IPTV network</strong>. This is not the TV box's own address or the address you used to SSH in.</p>
+<p>In the <strong>gateway SSH window</strong>, stay in the upload folder and run:</p>
+<pre><code class="language-sh">python3 manage.py config
+</code></pre>
+<ol>
+<li>Enter the IPTV gateway IPv4 address without a subnet suffix such as <code>/24</code>.</li>
+<li>For a fresh configuration, press Enter to accept <strong>125 seconds</strong>. If reusing a configuration with a different interval, type <code>125</code> for the initial pilot.</li>
+<li>Check that the displayed bridge and address belong to the dedicated IPTV network, then type <code>yes</code> to save. If the helper can't find a unique match, stop and check the selected network; don't guess the bridge name from the VLAN number.</li>
+</ol>
+<p>Example setup transcript:</p>
+<pre><code class="language-output">IPv4 gateway of the dedicated TV-box LAN (UniFi Network &gt; Settings &gt; Networks): 192.0.2.1
+Seconds between queries [125]: 125
+Selected br123 at 192.0.2.1, every 125 seconds.
+Is this the dedicated IPTV LAN? Type yes to save: yes
+Saved /tmp/unifi-iptv-igmpv2-pilot.a8K2mQ/vdf-igmpv2.json. Keep this file private.
+</code></pre>
+<p>Before starting the pilot, run:</p>
+<pre><code class="language-sh">python3 manage.py doctor
+</code></pre>
+<p>Expected output if all checks pass:</p>
+<pre><code class="language-output">Python: 3.13.5; systemd: 257
+SHA-256: all scripts match the manifest.
+Saved IPTV bridge: br123 (192.0.2.1)
+Query interval: 125 seconds
+Bridge and source address verified. No query sent or settings changed.
+</code></pre>
+<p>Continue only if <code>doctor</code> verifies the package, bridge and source address. It checks Python, the running systemd manager, <code>sha256sum</code> and the saved settings without sending a query or starting a timer. It cannot tell whether the network is dedicated to IPTV.</p>
+<p>The helper saves <code>vdf-igmpv2.json</code> in the upload folder. Keep a private copy on your computer before rebooting or deleting the upload folder. The <a href="udr7_vdf_igmpv2_workaround.example.json">example JSON</a> is for reference; you don't need to copy or edit it.</p>
+<table>
+<thead>
+<tr>
+<th scope="col">JSON field</th>
+<th scope="col">How it's set</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>interface</code></td>
+<td>The helper finds the Linux bridge that owns the address you enter. On the gateway, <code>ip -br -4 addr show type bridge</code> lists bridge names and addresses if you need to double-check.</td>
+</tr>
+<tr>
+<td><code>source_ipv4</code></td>
+<td>The TV-box LAN gateway address, without a subnet suffix such as <code>/24</code>.</td>
+</tr>
+<tr>
+<td><code>interval_seconds</code></td>
+<td>Seconds between queries. Start at 125. The helper accepts whole numbers greater than 10; test playback again if you change this.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section>
+<h2 id="pilot-it-without-installing">3. Pilot It Without Installing</h2>
+<p>The pilot uses a temporary timer. It keeps running if you disconnect SSH, but does not restart after a reboot. It does not install the system-wide command.</p>
+<ol>
+<li><p><strong>On the gateway</strong>, from the upload folder, start the pilot:</p>
+<pre><code class="language-sh">python3 manage.py pilot
+</code></pre>
+<p>Expected startup output:</p>
+<pre><code class="language-output">Running timer as unit: vdf-igmpv2-trial.timer
+Will run service as unit: vdf-igmpv2-trial.service
+Pilot started. Use python3 manage.py status to check for successful sends.
+</code></pre>
+</li>
+<li><p>Wait about <strong>10 seconds</strong>, then check the timer and sender:</p>
+<pre><code class="language-sh">python3 manage.py status
+</code></pre>
+<p>Example status after the first send:</p>
+<pre><code class="language-output">Workaround: temporary pilot
+Saved IPTV bridge: br123 (192.0.2.1)
+Query interval: 125 seconds
+
+Schedule (see NEXT):
+NEXT                            LEFT      LAST                            PASSED  UNIT                   ACTIVATES
+Mon 2026-01-05 12:02:10 UTC      2min      Mon 2026-01-05 12:00:05 UTC      5s ago  vdf-igmpv2-trial.timer vdf-igmpv2-trial.service
+
+1 timers listed.
+
+Last successful send in the recent log: 2026-01-05T12:00:05+00:00 gateway sh[1234]: Sent IGMPv2 General Query on br123
+</code></pre>
+<p>Look for a next run and a <strong>successful send logged after this pilot started</strong> on the selected IPTV bridge. A next run alone does not confirm a send, and a send log does not confirm that the TV box received it. If the first send is not logged yet, check again after a few seconds. If the timer has no next run, no new send is logged, or you see <strong>Sender FAILED</strong>, don't start the playback test. Check the sender log and stop the pilot.</p>
+</li>
+<li><p><strong>On the TV box</strong>, switch to a live channel that previously froze. Start timing as you tune and watch for <strong>10 minutes</strong> without pausing, rewinding or changing channels. If it freezes, record the elapsed time. If it passes, repeat on a few other live channels before considering installation.</p>
+</li>
+<li><p><strong>Back on the gateway</strong>, run <code>status</code> again at the end of the test (or when playback freezes) to see whether further queries were sent. Stop the pilot even if the test failed:</p>
+<pre><code class="language-sh">python3 manage.py status
+python3 manage.py stop-pilot
+</code></pre>
+<p><code>stop-pilot</code> may return without printing anything. Run <code>python3 manage.py status</code> again to confirm it stopped. Expected lines:</p>
+<pre><code class="language-output">0 timers listed.
+
+The sender service is not currently loaded. Check the log for previous sends.
+</code></pre>
+<p>Earlier sends may still appear in the log. Stopping leaves the saved JSON in place and does not change UniFi settings. If playback still freezes, do not install.</p>
+</li>
+</ol>
+</section>
+<section>
+<h2 id="install-for-startup-after-reboot">4. Install for Startup After Reboot</h2>
+<p>Only if you want the workaround to run at startup, first verify playback on several channels and stop the pilot. Then run this from the same upload folder on the gateway:</p>
+<pre><code class="language-sh">python3 manage.py install
+</code></pre>
+<p>Type <code>yes</code> when prompted. The helper saves the installed files under <code>/data/unifi-iptv-igmpv2</code>, enables a timer in <code>/etc/systemd/system</code>, and adds the <code>unifi-iptv-igmpv2</code> command under <code>/usr/local/bin</code>. It won't overwrite an existing installation or launcher. Example confirmation:</p>
+<pre><code class="language-output">Install for startup at boot on br123, every 125 seconds.
+Did the pilot pass? Type yes to install: yes
+...
+Installed. Wait 30 seconds, then run unifi-iptv-igmpv2 status.
+</code></pre>
+<p>After about 30 seconds, check the timer and recent sends:</p>
+<pre><code class="language-sh">unifi-iptv-igmpv2 status
+</code></pre>
+<p>Expected lines for an installation that is enabled and has sent its first query:</p>
+<pre><code class="language-output">Workaround: installed
+Saved IPTV bridge: br123 (192.0.2.1)
+Query interval: 125 seconds
+...
+1 timers listed.
+
+Startup at boot:
+UNIT FILE                STATE   PRESET
+unifi-iptv-igmpv2.timer  enabled enabled
+...
+Last successful send in the recent log: 2026-01-05T12:00:30+00:00 gateway env[2345]: Sent IGMPv2 General Query on br123
+</code></pre>
+<p>Check that <code>NEXT</code> is populated and the successful-send timestamp advances on a later run. <code>enabled</code> confirms boot configuration, not that startup has been tested after a reboot.</p>
+<p>Once verified, you can remove the uploaded copies from the temporary folder. Run these commands as root from any directory:</p>
+<table>
+<thead>
+<tr>
+<th scope="col">Command</th>
+<th scope="col">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>unifi-iptv-igmpv2 config</code></td>
+<td>Change the IPTV LAN gateway or interval without reinstalling. Press Enter to keep a value; confirm before saving. An active timer resumes with the new settings; a stopped timer stays stopped.</td>
+</tr>
+<tr>
+<td><code>unifi-iptv-igmpv2 doctor</code></td>
+<td>Run the same read-only checks against the installed scripts and settings.</td>
+</tr>
+<tr>
+<td><code>unifi-iptv-igmpv2 status</code></td>
+<td>Show the saved bridge and interval, next scheduled send, boot enablement, sender result and recent journal. If there is no next send, the timer is not currently scheduled.</td>
+</tr>
+<tr>
+<td><code>unifi-iptv-igmpv2 stop</code></td>
+<td>Stop the installed timer and sender for this boot. It keeps the configuration and does not disable startup at boot, so the workaround can resume after reboot if its timer is enabled. Use <code>stop-pilot</code> instead for a temporary pilot.</td>
+</tr>
+<tr>
+<td><code>unifi-iptv-igmpv2 restart</code></td>
+<td>Check the saved bridge and address, then start or restart only the workaround timer. Use this to resume after <code>stop</code> without rebooting or restarting UniFi's IGMP proxy.</td>
+</tr>
+</tbody>
+</table>
+<p>If the short command isn't found, use <code>/usr/local/bin/unifi-iptv-igmpv2 status</code> (or the same full path with another action). This is not a UniFi-managed installation. Check <code>status</code> after a planned reboot or firmware update: the launcher, units or Python may not survive. If only the launcher is missing, you can run the same actions with <code>python3 /data/unifi-iptv-igmpv2/manage.py</code>. Don't reinstall over existing files to work around an error.</p>
+</section>
+<section>
+<h2 id="uninstall">5. Uninstall</h2>
+<p>Run this on the gateway and type <code>yes</code> to confirm. Save a private backup of your JSON first if you want to reuse it.</p>
+<pre><code class="language-sh">unifi-iptv-igmpv2 uninstall
+</code></pre>
+<p>Expected confirmation:</p>
+<pre><code class="language-output">Uninstalled. The pilot is managed separately with stop-pilot.
+</code></pre>
+<p>The helper stops and disables its timer and removes its launcher and managed files. If an install stopped partway through or the installed command fails its integrity check, verify a clean upload of the same release as in step 1, then run <code>python3 manage.py uninstall</code> from that folder instead. Uninstalling doesn't change VLAN, IGMP proxy, routing or firewall settings. The original freeze can return after the boxes leave IGMPv2 compatibility mode.</p>
+</section>
+<section>
+<h2 id="project-files">Project Files</h2>
+<p>Copy all three Python scripts and <code>SHA256SUMS</code> to the gateway. Keep them together in the same folder.</p>
+<h3 id="files-in-the-download">Files in the Download</h3>
+<table>
+<thead>
+<tr>
+<th scope="col">File</th>
+<th scope="col">What it's for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="README.md"><code>README.md</code></a></td>
+<td>This guide to configuring, trying, installing and removing the workaround. Keep it on your computer.</td>
+</tr>
+<tr>
+<td><a href="README.html"><code>README.html</code></a></td>
+<td>The same guide in a browser-friendly format. Open it directly on your computer; no web server is needed.</td>
+</tr>
+<tr>
+<td><a href="manage.py"><code>manage.py</code></a></td>
+<td>The script you run. It guides you through configuration, checks the gateway and settings, manages the pilot, and controls the installed workaround.</td>
+</tr>
+<tr>
+<td><a href="udr7_vdf_igmpv2_workaround.py"><code>udr7_vdf_igmpv2_workaround.py</code></a></td>
+<td>The sender. Each time the timer runs it, it checks the configured IPTV bridge and source address, then sends one IGMPv2 General Query. You don't need to run it yourself.</td>
+</tr>
+<tr>
+<td><a href="verify_igmpv2_package.py"><code>verify_igmpv2_package.py</code></a></td>
+<td>The shared integrity checker. The helper and sender use it to reject missing or changed scripts. You don't need to run it yourself.</td>
+</tr>
+<tr>
+<td><a href="SHA256SUMS"><code>SHA256SUMS</code></a></td>
+<td>The expected SHA-256 hashes for all three scripts. Keep this file with the scripts and verify them before running anything.</td>
+</tr>
+<tr>
+<td><a href="udr7_vdf_igmpv2_workaround.example.json"><code>udr7_vdf_igmpv2_workaround.example.json</code></a></td>
+<td>An example showing the three settings: bridge, source IPv4 address and query interval. It's for reference only; the configuration wizard creates your actual settings.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="files-created-on-the-gateway">Files Created on the Gateway</h3>
+<p>The helper creates these files on the gateway; you don't need to create them by hand:</p>
+<table>
+<thead>
+<tr>
+<th scope="col">File</th>
+<th scope="col">What it's for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vdf-igmpv2.json</code></td>
+<td>Your actual settings. Created in the upload folder by <code>config</code> and copied to <code>/data/unifi-iptv-igmpv2/</code> at installation. Keep it private.</td>
+</tr>
+<tr>
+<td><code>/data/unifi-iptv-igmpv2/.managed-install</code></td>
+<td>Marks the installation directory as managed by the helper. Leave it in place so the helper can recognize the installation.</td>
+</tr>
+<tr>
+<td><code>/etc/systemd/system/unifi-iptv-igmpv2.service</code></td>
+<td>Tells systemd how to run the installed sender once.</td>
+</tr>
+<tr>
+<td><code>/etc/systemd/system/unifi-iptv-igmpv2.timer</code></td>
+<td>Schedules the service at the configured interval and is enabled at boot by the installer. The pilot uses a temporary timer instead.</td>
+</tr>
+<tr>
+<td><code>/usr/local/bin/unifi-iptv-igmpv2</code></td>
+<td>The launcher that lets you run the installed copy of <code>manage.py</code> from any directory.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</main>
+</div>
+<button class="back-to-top" type="button" aria-label="Back to top" title="Back to top" hidden>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+<path d="M12 19V5m-6 6 6-6 6 6"/>
+</svg>
+</button>
+<script>
+  for (const code of document.querySelectorAll("code")) code.translate = false;
+  for (const code of document.querySelectorAll("pre > code:not(.language-output)")) {
+    const pre = code.parentElement;
+    const text = code.textContent.trimEnd();
+    const block = document.createElement("div");
+    block.className = "command";
+    const tools = document.createElement("div");
+    tools.className = "command-tools";
+    const status = document.createElement("span");
+    status.className = "copy-status";
+    status.setAttribute("role", "status");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "copy-button";
+    button.textContent = text.includes("\n") ? "Copy Commands" : "Copy Command";
+    button.addEventListener("click", async () => {
+      status.textContent = "";
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          status.textContent = "Copied.";
+          return;
+        } catch {
+          // Local files can be denied clipboard access. Offer manual copying instead.
+        }
+      }
+      const selected = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selected.removeAllRanges();
+      selected.addRange(range);
+      status.textContent = "Command text selected. Use your device's Copy action.";
+    });
+    tools.append(status, button);
+    pre.before(block);
+    block.append(tools, pre);
+  }
+
+  const masthead = document.querySelector(".masthead");
+  const themeSelect = document.getElementById("guide-theme");
+  const themeStatus = masthead.querySelector(".theme-status");
+  const themeKey = "unifi-iptv-guide-theme";
+  const themeColors = Array.from(document.querySelectorAll('meta[name="theme-color"]'), meta => [meta, meta.content]);
+  function applyTheme() {
+    const theme = themeSelect.value;
+    const root = document.documentElement;
+    if (theme === "system") delete root.dataset.theme;
+    else root.dataset.theme = theme;
+    const background = getComputedStyle(document.body).backgroundColor;
+    for (const [meta, systemColor] of themeColors) {
+      meta.content = theme === "system" ? systemColor : background;
+    }
+  }
+  try {
+    const saved = localStorage.getItem(themeKey);
+    if (saved === "light" || saved === "dark") themeSelect.value = saved;
+  } catch {
+    themeStatus.textContent = "This browser does not store the theme for this file.";
+  }
+  themeSelect.closest("label").hidden = false;
+  applyTheme();
+  themeSelect.addEventListener("change", () => {
+    applyTheme();
+    try {
+      if (themeSelect.value === "system") localStorage.removeItem(themeKey);
+      else localStorage.setItem(themeKey, themeSelect.value);
+      themeStatus.textContent = "";
+    } catch {
+      themeStatus.textContent = "Theme applied to this page, but could not be saved.";
+    }
+  });
+
+  const backToTop = document.querySelector(".back-to-top");
+  backToTop.addEventListener("click", () => {
+    masthead.focus({preventScroll: true});
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({top: 0, behavior: reduceMotion ? "instant" : "smooth"});
+  });
+  const currentSection = masthead.querySelector(".current-section");
+  const currentLabel = currentSection.querySelector("span");
+  const sections = Array.from(document.querySelectorAll('nav a[href^="#"]'), link => ({
+    link,
+    heading: document.getElementById(link.hash.slice(1)),
+  }));
+  let currentLink;
+  let scrollFrame = 0;
+  function updateCurrentSection() {
+    scrollFrame = 0;
+    const readingLine = Math.max(96, masthead.getBoundingClientRect().bottom + 20);
+    let nextLink = sections[0].link;
+    for (const {link, heading} of sections) {
+      if (heading.getBoundingClientRect().top > readingLine) break;
+      nextLink = link;
+    }
+    const scroller = document.scrollingElement;
+    const atTop = scroller.scrollTop <= 0;
+    if (atTop && document.activeElement === backToTop) masthead.focus({preventScroll: true});
+    backToTop.hidden = atTop;
+    if (!atTop && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 1) {
+      nextLink = sections[sections.length - 1].link;
+    }
+    if (nextLink === currentLink) return;
+    currentLink?.removeAttribute("aria-current");
+    nextLink.setAttribute("aria-current", "location");
+    currentLabel.textContent = nextLink.textContent;
+    currentSection.hidden = false;
+    currentLink = nextLink;
+  }
+  function scheduleSectionUpdate() {
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(updateCurrentSection);
+  }
+  window.addEventListener("scroll", scheduleSectionUpdate, {passive: true});
+  window.addEventListener("resize", scheduleSectionUpdate);
+  window.addEventListener("hashchange", scheduleSectionUpdate);
+  window.addEventListener("pageshow", scheduleSectionUpdate);
+  updateCurrentSection();
+  const observeMasthead = new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--masthead-offset", `${masthead.offsetHeight}px`);
+    scheduleSectionUpdate();
+  });
+  observeMasthead.observe(masthead);
+</script>
+</body>
+</html>
